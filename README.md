@@ -1,5 +1,11 @@
 # EMBERPOST — only one of 24 strips is lit
 
+[![make.fun · best-flight-game-20261219-1200](https://make.fun/badge/best-flight-game-20261219-1200.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+[![rank](https://make.fun/badge/best-flight-game-20261219-1200/sevencloud69-arch/emberpost-lit-strip-flight/rank.svg)](https://make.fun/bounty/best-flight-game-20261219-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+[![reward](https://make.fun/badge/best-flight-game-20261219-1200/sevencloud69-arch/emberpost-lit-strip-flight/reward.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+
+Entered in the [make.fun best flight game bounty](https://make.fun/bounty/best-flight-game-20261219-1200).
+
 A dusk mail-plane flight game for the browser. Twenty-four island airstrips
 scatter across a copper-lit archipelago, but the beacon keeper lights only
 **one** of them at a time — and only the lit strip accepts your parcels.
