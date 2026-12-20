@@ -71,7 +71,7 @@ export function heightAt(x, y) {
   // and carve a clear approach corridor along the runway axis both ways.
   for (const strip of STRIPS) {
     const dx = x - strip.x, dy = y - strip.y;
-    if (dx * dx + dy * dy > 2300 * 2300) continue;
+    if (dx * dx + dy * dy > 2550 * 2550) continue;
     const { along, across } = runwayFrame(strip, x, y);
     const ellipse = (along / 620) ** 2 + (across / 330) ** 2;
     if (ellipse < 1) {
@@ -79,12 +79,14 @@ export function heightAt(x, y) {
       const blend = t * t * (3 - 2 * t);
       h = h + (stripElevation(strip) - h) * blend;
     }
-    if (Math.abs(along) < 1800 && Math.abs(across) < 320) {
-      const corridor = stripElevation(strip) + Math.max(0, Math.abs(along) - 620) * 0.05;
+    // Wide, gentle approach corridor: a fair final over mountain strips,
+    // with high ground still standing either side of the glidepath.
+    if (Math.abs(along) < 2350 && Math.abs(across) < 470) {
+      const corridor = stripElevation(strip) + Math.max(0, Math.abs(along) - 620) * 0.032;
       if (h > corridor) {
-        const acrossT = 1 - Math.abs(across) / 320;
-        const alongT = 1 - Math.max(0, Math.abs(along) - 1200) / 600;
-        const blend = Math.min(1, acrossT * 1.6) * Math.max(0, Math.min(1, alongT));
+        const acrossT = 1 - Math.abs(across) / 470;
+        const alongT = 1 - Math.max(0, Math.abs(along) - 1650) / 700;
+        const blend = Math.min(1, acrossT * 1.9) * Math.max(0, Math.min(1, alongT));
         h = h + (corridor - h) * blend;
       }
     }
@@ -119,15 +121,41 @@ export function townLights(stripIndex) {
   return lights;
 }
 
-// Dusk palette by height band; slope darkens cliffs.
+// Dusk palette as a continuous height gradient (no hard band edges, so the
+// foreground reads as ground, not tiles); slope blends in cliff rock and a
+// fine two-scale patchwork mottles forest against meadow.
+const PALETTE = [
+  [-2, [186, 152, 104]], // wet sand at the waterline
+  [6, [118, 128, 78]],   // dune grass
+  [30, [72, 108, 64]],   // shore grass
+  [95, [54, 94, 58]],    // low forest
+  [190, [66, 96, 62]],   // high meadow
+  [330, [92, 96, 70]],   // pasture thinning to scrub
+  [480, [118, 104, 98]], // bare rock
+  [640, [168, 158, 156]],// scree
+  [760, [232, 236, 242]],// snow
+];
 export function terrainColour(h, slope, x, y) {
-  if (h < 1.5) return [172, 140, 96]; // wet sand
-  if (h < 26) return [74, 108, 66]; // shore grass
-  if (h < 150) {
-    const patch = smoothNoise(x / 300, y / 300);
-    return patch > 0.55 ? [46, 82, 54] : [62, 100, 60]; // forest / meadow
+  let lo = PALETTE[0], hi = PALETTE[PALETTE.length - 1];
+  for (let i = 0; i < PALETTE.length - 1; i++) {
+    if (h >= PALETTE[i][0] && h <= PALETTE[i + 1][0]) { lo = PALETTE[i]; hi = PALETTE[i + 1]; break; }
   }
-  if (h < 340) return slope > 0.55 ? [98, 86, 82] : [78, 94, 64]; // rock / high pasture
-  if (h < 540) return [116, 106, 104]; // bare rock
-  return [232, 236, 242]; // snow
+  const t = hi[0] === lo[0] ? 0 : Math.min(1, Math.max(0, (h - lo[0]) / (hi[0] - lo[0])));
+  const s = t * t * (3 - 2 * t);
+  let r = lo[1][0] + (hi[1][0] - lo[1][0]) * s;
+  let g = lo[1][1] + (hi[1][1] - lo[1][1]) * s;
+  let b = lo[1][2] + (hi[1][2] - lo[1][2]) * s;
+  if (h > 20 && h < 420) {
+    // Mottled fields/forest: two smooth octaves, gentle contrast.
+    const patch = smoothNoise(x / 340, y / 340) * 0.65 + smoothNoise(x / 95, y / 95) * 0.35;
+    const m = 0.90 + patch * 0.20;
+    r *= m; g *= m; b *= m;
+    if (patch > 0.62) { r *= 0.92; g *= 1.02; } // deep forest pockets
+  }
+  if (slope > 0.35 && h > 60) {
+    // Cliffs bare their rock gradually with steepness.
+    const k = Math.min(0.75, (slope - 0.35) * 0.9);
+    r += (126 - r) * k; g += (108 - g) * k; b += (102 - b) * k;
+  }
+  return [r, g, b];
 }

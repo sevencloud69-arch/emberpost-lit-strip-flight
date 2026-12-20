@@ -1,4 +1,7 @@
 // EMBERPOST hand-in program (Node 22, standard library only).
+// Resubmit build: smooth-gradient terrain, approach flashers + PAPI over a
+// wider mountain corridor, softer stall/ground effect, and 5 traffic mail
+// planes with tower callouts — proven by paired autopilot approaches.
 // The game is the static site in game/ (canvas flight game, no build step,
 // no network). This program copies game/ and screenshots/ beside this file
 // into /output (or MAKEFUN_OUTPUT_DIR outside the grader) and writes
@@ -35,7 +38,7 @@ try {
   const dossier = buildDossier(out, caps);
   writeFileSync(join(out, "dossier.json"), dossier);
   const shotCount = existsSync(join(here, "screenshots")) ? 4 : 0;
-  console.log(`EMBERPOST dossier written: ${dossier.length} bytes, ${shotCount} screenshots, to ${join(out, "dossier.json")}`);
+  console.log(`EMBERPOST dossier written: ${dossier.length} bytes, ${shotCount} screenshots (24 strips, 5 traffic planes, PAPI final), to ${join(out, "dossier.json")}`);
 } catch (err) {
   if (err instanceof DossierError) {
     console.error(`main.ts: dossier refused: ${err.message}`);

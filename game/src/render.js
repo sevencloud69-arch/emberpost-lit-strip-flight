@@ -4,6 +4,7 @@
 import { STRIPS } from "./config.js";
 import { heightAt, terrainColour, townLights, RUNWAY_LENGTH, RUNWAY_WIDTH } from "./terrain.js";
 import { clamp } from "./physics.js";
+import { trafficAt } from "./traffic.js";
 
 export const VIEW_W = 1280;
 export const VIEW_H = 720;
@@ -61,6 +62,7 @@ export function drawScene(ctx, game) {
   drawTerrainGrid(ctx, camera, flight, run.weather);
   drawTownLights(ctx, camera, flight);
   drawAirstrips(ctx, camera, flight, run, time);
+  drawTraffic(ctx, camera, flight, time);
   drawStormRings(ctx, camera, run, time);
   drawClouds(ctx, camera, flight, run.weather, time);
   if (view === "chase") {
@@ -121,12 +123,12 @@ function drawSky(ctx, camera, time, weather) {
 
 function drawTerrainGrid(ctx, camera, flight, weather) {
   const rows = [];
-  const rowCount = 56;
+  const rowCount = 66;
   for (let i = 0; i < rowCount; i++) {
     const t = i / (rowCount - 1);
     rows.push(55 * Math.pow(15500 / 55, t)); // exponential rows to the horizon
   }
-  const cols = 74;
+  const cols = 108; // finer mesh: foreground ground, not checkerboard
   const fwdX = Math.sin(camera.heading), fwdY = Math.cos(camera.heading);
   const rightX = Math.cos(camera.heading), rightY = -Math.sin(camera.heading);
   const grid = [];
@@ -152,10 +154,13 @@ function drawTerrainGrid(ctx, camera, flight, weather) {
       const avgH = (a.h + b.h + c.h + d.h) / 4;
       let colour;
       if (avgH < 0.5) {
-        // Dusk sea: deep blue-violet, copper glitter toward the sun side.
+        // Dusk sea as a continuous wash: depth gradient, copper sun-glitter
+        // that fades in smoothly, and a pale foam lace at the waterline.
+        const depthT = clamp(-avgH / 30, 0, 1);
+        colour = mixColour([86, 110, 128], [38, 56, 98], depthT);
         const glitter = Math.sin(a.wx * 0.011 + a.wy * 0.017) * Math.sin(a.wx * 0.004 - a.wy * 0.009);
-        colour = glitter > 0.8 ? mixColour([44, 62, 104], [214, 138, 92], 0.55) : [44, 62, 104];
-        if (avgH > -4) colour = [74, 96, 116]; // shallows
+        colour = mixColour(colour, [222, 144, 94], clamp((glitter - 0.45) * 0.36, 0, 0.20));
+        if (avgH > -2.2) colour = mixColour(colour, [238, 214, 178], clamp((avgH + 2.2) / 2.7, 0, 1) * 0.55);
       } else {
         const spacing = Math.max(30, rows[i + 1] - rows[i]);
         const slope = Math.abs(d.h - a.h) / spacing + Math.abs(b.h - a.h) / spacing;
@@ -165,15 +170,17 @@ function drawTerrainGrid(ctx, camera, flight, weather) {
         colour = mixColour(colour, [255, 176, 110], Math.max(0, westLight));
         colour = mixColour(colour, [38, 44, 84], Math.max(0, -westLight) * 0.8);
       }
-      // Per-quad dusk jitter so fields and shallows read as texture, not tiles.
-      const jitter = 0.94 + 0.11 * Math.abs(Math.sin(a.wx * 0.37 + a.wy * 0.91));
+      // Barely-there dusk breathing per quad — texture, never checkerboard.
+      const jitter = 0.988 + 0.024 * (0.5 + 0.5 * Math.sin(a.wx * 0.013 + a.wy * 0.021));
       colour = [colour[0] * jitter, colour[1] * jitter, colour[2] * jitter];
       colour = mixColour(colour, fogT > 0.6 ? HORIZON : FOG_COLOUR, fogT);
       ctx.fillStyle = css(colour);
+      ctx.strokeStyle = css(colour); // seal quad seams: no grid lines
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(a.p.x, a.p.y); ctx.lineTo(b.p.x, b.p.y);
       ctx.lineTo(c.p.x, c.p.y); ctx.lineTo(d.p.x, d.p.y);
-      ctx.closePath(); ctx.fill();
+      ctx.closePath(); ctx.fill(); ctx.stroke();
     }
   }
 }
@@ -246,9 +253,12 @@ function drawAirstrips(ctx, camera, flight, run, time) {
         }
       }
     }
-    if (lit) drawBeaconColumn(ctx, camera, strip, time);
+    if (lit) {
+      drawApproachLights(ctx, camera, strip, flight, time);
+      drawBeaconColumn(ctx, camera, strip, time);
+    }
     if (dist < (lit ? 9000 : 5200)) {
-      const label = project(camera, strip.x, strip.y, elev + 60);
+      const label = project(camera, strip.x, strip.y, elev + (lit ? 150 : 60));
       if (label && (lit || (label.x > 250 && label.x < 1030))) {
         ctx.font = `700 ${lit ? 21 : 15}px system-ui, sans-serif`;
         ctx.textAlign = "center";
@@ -267,9 +277,9 @@ function drawBeaconColumn(ctx, camera, strip, time) {
   const bottom = project(camera, strip.x, strip.y, base);
   const top = project(camera, strip.x, strip.y, base + 1150);
   if (!bottom || !top) return;
-  const wBottom = clamp(bottom.scale * 62, 8, 190);
-  const wTop = clamp(top.scale * 130, 10, 260);
-  const flicker = 0.44 + 0.09 * Math.sin(time * 6.3);
+  const wBottom = clamp(bottom.scale * 40, 7, 130);
+  const wTop = clamp(top.scale * 84, 9, 180);
+  const flicker = 0.34 + 0.08 * Math.sin(time * 6.3);
   const grad = ctx.createLinearGradient(0, top.y, 0, bottom.y);
   grad.addColorStop(0, "rgba(255,190,90,0)");
   grad.addColorStop(0.75, `rgba(255,180,80,${flicker})`);
@@ -295,6 +305,108 @@ function drawBeaconColumn(ctx, camera, strip, time) {
       if (s === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
     }
     ctx.stroke();
+  }
+}
+
+// Sequenced approach flashers running out from both thresholds of the lit
+// strip, plus a 4-lamp PAPI beside the near threshold: white lamps = high,
+// red = low, two-and-two = on the glidepath. The fair final, made visible.
+function drawApproachLights(ctx, camera, strip, flight, time) {
+  const rad = (strip.heading * Math.PI) / 180;
+  const ux = Math.sin(rad), uy = Math.cos(rad);
+  const vx = Math.cos(rad), vy = -Math.sin(rad);
+  const elev = heightAt(strip.x, strip.y);
+  for (const end of [-1, 1]) {
+    for (let i = 1; i <= 9; i++) {
+      const along = end * (RUNWAY_LENGTH / 2 + i * 105);
+      const lx = strip.x + ux * along, ly = strip.y + uy * along;
+      const p = project(camera, lx, ly, Math.max(heightAt(lx, ly), 0) + 3);
+      if (!p) continue;
+      // The flash runs toward the threshold, guiding the eye home.
+      const chase = (time * 2.4 - i * 0.16) % 1;
+      const bright = chase < 0.22 ? 1 : 0.38;
+      const size = clamp(p.scale * 3.6, 1.4, 8) * (0.7 + bright * 0.6);
+      ctx.fillStyle = `rgba(255,240,200,${0.35 + bright * 0.6})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, size, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = `rgba(255,200,110,${bright * 0.30})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, size * 3, 0, Math.PI * 2); ctx.fill();
+      if (i % 3 === 0) { // crossbar every third station
+        for (const side of [-1, 1]) {
+          const q = project(camera, lx + vx * side * 26, ly + vy * side * 26, Math.max(heightAt(lx, ly), 0) + 3);
+          if (!q) continue;
+          ctx.fillStyle = "rgba(255,226,170,0.85)";
+          ctx.beginPath(); ctx.arc(q.x, q.y, size * 0.7, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+  }
+  // PAPI: judge the player's glide angle to the near threshold.
+  const dx = flight.x - strip.x, dy = flight.y - strip.y;
+  const alongF = dx * ux + dy * uy, acrossF = dx * vx + dy * vy;
+  const endSign = alongF >= 0 ? 1 : -1;
+  const distToThreshold = Math.max(60, Math.abs(alongF) - RUNWAY_LENGTH / 2);
+  const glideDeg = (Math.atan2(flight.z - elev, distToThreshold) * 180) / Math.PI;
+  const whites = glideDeg > 4.2 ? 4 : glideDeg > 3.4 ? 3 : glideDeg > 2.6 ? 2 : glideDeg > 1.9 ? 1 : 0;
+  const sideSign = acrossF >= 0 ? 1 : -1;
+  for (let i = 0; i < 4; i++) {
+    const lx = strip.x + ux * endSign * (RUNWAY_LENGTH / 2 - 40) + vx * sideSign * (RUNWAY_WIDTH / 2 + 22 + i * 16);
+    const ly = strip.y + uy * endSign * (RUNWAY_LENGTH / 2 - 40) + vy * sideSign * (RUNWAY_WIDTH / 2 + 22 + i * 16);
+    const p = project(camera, lx, ly, elev + 4);
+    if (!p) continue;
+    const size = clamp(p.scale * 4.2, 1.6, 9);
+    ctx.fillStyle = i < whites ? "rgba(255,248,225,0.98)" : "rgba(255,64,48,0.98)";
+    ctx.beginPath(); ctx.arc(p.x, p.y, size, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = i < whites ? "rgba(255,240,200,0.25)" : "rgba(255,80,60,0.25)";
+    ctx.beginPath(); ctx.arc(p.x, p.y, size * 2.6, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// The other mail planes on their dusk circuits: small painted silhouettes
+// with blinking nav lights and a callsign when close enough to matter.
+function drawTraffic(ctx, camera, flight, time) {
+  const planes = trafficAt(time)
+    .map((p) => ({ ...p, dist: Math.hypot(p.x - flight.x, p.y - flight.y) }))
+    .filter((p) => p.dist < 9000)
+    .sort((a, b) => b.dist - a.dist);
+  for (const plane of planes) {
+    const p = project(camera, plane.x, plane.y, plane.z);
+    if (!p || p.x < -60 || p.x > VIEW_W + 60 || p.y < -40 || p.y > VIEW_H + 40) continue;
+    const s = clamp(p.scale * 17, 2.5, 54); // half wingspan in px
+    let rel = plane.heading - flight.heading;
+    while (rel > Math.PI) rel -= Math.PI * 2;
+    while (rel < -Math.PI) rel += Math.PI * 2;
+    const foreshorten = Math.abs(Math.cos(rel)); // head-on = narrow, abeam = full span
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(Math.sin(rel) * 0.35);
+    ctx.fillStyle = plane.wing;
+    ctx.beginPath();
+    ctx.moveTo(-s, s * 0.10); ctx.lineTo(-s * 0.18, -s * 0.16);
+    ctx.lineTo(s * 0.18, -s * 0.16); ctx.lineTo(s, s * 0.10);
+    ctx.lineTo(s * 0.9, s * 0.26); ctx.lineTo(-s * 0.9, s * 0.26);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = plane.body;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, Math.max(2, s * 0.16 * (0.4 + foreshorten)), s * 0.52, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = plane.wing;
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.42, s * 0.52); ctx.lineTo(s * 0.42, s * 0.52);
+    ctx.lineTo(s * 0.3, s * 0.66); ctx.lineTo(-s * 0.3, s * 0.66);
+    ctx.closePath(); ctx.fill();
+    const blink = Math.sin(time * 4.4 + plane.x * 0.01) > 0.2 ? 1 : 0.3;
+    navLight(ctx, -s, s * 0.16, "#ff4444", blink);
+    navLight(ctx, s, s * 0.16, "#3dff7a", blink);
+    ctx.restore();
+    if (plane.dist < 2600 && s > 7) {
+      ctx.font = "700 13px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(10,14,30,0.55)";
+      const w = ctx.measureText(plane.callsign).width + 14;
+      ctx.fillRect(p.x - w / 2, p.y - s - 24, w, 20);
+      ctx.fillStyle = "#cfe4ff";
+      ctx.fillText(plane.callsign, p.x, p.y - s - 9);
+    }
   }
 }
 

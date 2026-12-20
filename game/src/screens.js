@@ -39,7 +39,7 @@ export function drawTitle(ctx, selection, time) {
   ctx.fillStyle = INK;
   ctx.fillText("✉ " + GAME_TAGLINE + " ✉", VIEW_W / 2, 142);
   const chips = [`${STRIPS.length} island strips`, `${ROUTES.length} dusk routes`, `${TOTAL_PARCELS} parcels`,
-    `${WEATHERS.length} weathers`, `${PLANES.length} mail planes`, "1 lit beacon"];
+    `${WEATHERS.length} weathers`, `${PLANES.length} mail planes`, "5 traffic planes", "1 lit beacon"];
   ctx.font = "800 17px system-ui, sans-serif";
   const chipWidths = chips.map((c) => ctx.measureText(c).width + 30);
   let chipX = VIEW_W / 2 - chipWidths.reduce((a, b) => a + b + 10, -10) / 2;

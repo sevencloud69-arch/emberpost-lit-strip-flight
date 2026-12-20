@@ -27,6 +27,13 @@ land dark to refuel and patch the hull while the clock runs toward night.
   with wind drift, gusts, fog and cloud that change how a landing feels.
 - **Storm rings** worth +12 seconds, silk-landing bonuses, star ratings,
   score, fuel and hull decisions on every leg.
+- **5 traffic mail planes** flying the dusk circuits with blinking nav
+  lights and callsigns, plus a tower radio strip: clearances, lamp
+  countdowns, and traffic warnings ("traffic 12 o'clock, POST 7…").
+- **A fair final, made visible**: sequenced approach flashers run out from
+  both thresholds of the lit strip and a 4-lamp PAPI judges your glidepath
+  (white = high, red = low, two-and-two = on slope), over a wide carved
+  approach corridor with a soft stall break and ground-effect cushion.
 
 ## Flying
 
@@ -72,8 +79,10 @@ itself, staged through its own `?shot=` states.
 - `game/src/physics.js` — flight model: stall, wind, fuel, landing judgement
 - `game/src/weather.js` — wind vectors, gusts, crosswind maths
 - `game/src/missions.js` — rotating beacon, parcels, rings, timer, stars
-- `game/src/render.js` — pseudo-3D dusk renderer, mail plane, cockpit
-- `game/src/hud.js` — tapes, banner, bars, minimap, warnings
+- `game/src/render.js` — pseudo-3D dusk renderer, mail plane, cockpit,
+  approach flashers, PAPI, traffic silhouettes
+- `game/src/traffic.js` — 5 circuit traffic planes, tower callouts
+- `game/src/hud.js` — tapes, banner, bars, minimap, warnings, tower strip
 - `game/src/screens.js` — title/briefing, handbook, victory/defeat
 - `game/src/audio.js`, `input.js`, `shots.js`, `main.js` — sound, controls,
   screenshot staging, game loop

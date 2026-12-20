@@ -49,7 +49,7 @@ export function stageShot(game, shotName) {
   } else if (shotName === "cockpit") {
     game.state = "flying";
     game.view = "cockpit";
-    game.flight = approachFlight(1, 11, 1750, 235, 262, 54, -0.16);
+    game.flight = approachFlight(1, 11, 1250, 165, 262, 54, -0.16);
     game.run = richRun(4, 1, 11);
     game.run.rings = [{ x: game.flight.x - 780, y: game.flight.y + 60, z: game.flight.z + 26, radius: 62, taken: false }];
     game.message = "Beacon steady — Postmaster's Rest is lit";
@@ -73,17 +73,18 @@ export function stageShot(game, shotName) {
     game.run.won = true;
   } else {
     // Cover: chase view banking toward the lit strip, ring ahead, full HUD.
+    // Close enough that runway, approach flashers and PAPI read at thumbnail.
     game.state = "flying";
     game.view = "chase";
-    game.flight = approachFlight(0, 11, 1950, 255, 256, 47, 0.26);
+    game.flight = approachFlight(0, 11, 1500, 200, 282, 47, 0.26);
     // Offset abeam the final so the lit runway sits beside the plane, not behind it.
-    game.flight.x += 118;
-    game.flight.y -= 452;
+    game.flight.x += 40;
+    game.flight.y -= 620;
     game.run = richRun(8, 0, 11);
     const f = game.flight;
     game.run.rings = [
-      { x: f.x - 760, y: f.y - 110, z: f.z + 14, radius: 62, taken: false },
-      { x: f.x - 2100, y: f.y + 500, z: f.z + 120, radius: 62, taken: false },
+      { x: f.x - 740, y: f.y - 60, z: f.z - 4, radius: 62, taken: false },
+      { x: f.x - 2100, y: f.y + 900, z: f.z + 120, radius: 62, taken: false },
     ];
     game.message = "Ring ahead +12s — then land the mail at the lit strip";
     game.messageUntil = game.time + 99;

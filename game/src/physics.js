@@ -89,7 +89,8 @@ export function stepFlight(state, input, dt, weather, strips) {
 
   // Attitude: pitch and roll chase the stick, slower when slow (mushy controls).
   const authority = clamp(state.speed / (plane.stallSpeed * 2.2), 0.35, 1.15);
-  const targetPitch = state.stalled ? -0.34 : input.pitch * 0.42;
+  // Softer stall break: the nose sighs down instead of dropping like a stone.
+  const targetPitch = state.stalled ? -0.27 : input.pitch * 0.42;
   state.pitch += (targetPitch - state.pitch) * Math.min(1, dt * 2.6 * authority);
   const targetRoll = input.roll * 0.82;
   state.roll += (targetRoll - state.roll) * Math.min(1, dt * 3.2 * authority);
@@ -130,11 +131,17 @@ function stepAirborne(state, dt, power, stallSpeed, weather, events) {
 
   // Flight-path angle follows pitch, but a stalled wing will not hold a climb.
   const liftFactor = clamp(state.speed / stallSpeed, 0, 1.25);
-  const targetGamma = state.stalled ? -0.22 : state.pitch * Math.min(1, liftFactor);
+  const targetGamma = state.stalled ? -0.16 : state.pitch * Math.min(1, liftFactor);
   state.gamma += (targetGamma - state.gamma) * Math.min(1, dt * 1.9);
-  const sink = state.stalled ? 5.5 : Math.max(0, (1 - liftFactor) * 5);
+  const sink = state.stalled ? 4.2 : Math.max(0, (1 - liftFactor) * 5);
   state.vspeed = Math.sin(state.gamma) * state.speed - sink;
   state.vspeed = clamp(state.vspeed, -26, plane.climb + 8);
+  // Ground effect: the wing floats on its own cushion in the last metres,
+  // so a well-flown flare settles silk-soft instead of dropping through.
+  const agl = state.z - Math.max(heightAt(state.x, state.y), WORLD.seaLevel);
+  if (agl < 14 && state.vspeed < 0) {
+    state.vspeed *= 0.76 + 0.24 * Math.max(0, agl / 14);
+  }
 
   // Banked turn: rate from bank angle, capped by the airframe.
   const turnRate = clamp((Math.tan(state.roll) * GRAVITY) / Math.max(18, state.speed), -plane.turnRate, plane.turnRate);

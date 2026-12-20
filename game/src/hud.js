@@ -5,6 +5,7 @@ import { STRIPS, WORLD } from "./config.js";
 import { headingDegrees, clamp } from "./physics.js";
 import { objectiveText, distanceToLitStrip, bearingToLitStrip } from "./missions.js";
 import { VIEW_W, VIEW_H } from "./render.js";
+import { trafficAt, towerCallout } from "./traffic.js";
 
 const PANEL = "rgba(10,14,32,0.62)";
 const INK = "#fff3d8";
@@ -31,6 +32,7 @@ export function drawHud(ctx, game) {
   if (game.view !== "cockpit") { drawBottomBars(ctx, flight, run); drawMinimap(ctx, flight, run, time); }
   drawTargetArrow(ctx, flight, run);
   drawWarnings(ctx, flight, run, time);
+  if (game.view !== "cockpit") drawTowerStrip(ctx, flight, run, time);
   if (game.message && time < game.messageUntil) drawToast(ctx, game.message);
 }
 
@@ -224,6 +226,17 @@ function drawMinimap(ctx, flight, run, time) {
   ctx.setLineDash([6, 6]);
   ctx.beginPath(); ctx.moveTo(mapX(flight.x), mapY(flight.y)); ctx.lineTo(mapX(lit.x), mapY(lit.y)); ctx.stroke();
   ctx.setLineDash([]);
+  // Traffic on the dusk circuits, as small blue chevrons.
+  for (const plane of trafficAt(time)) {
+    ctx.save();
+    ctx.translate(mapX(plane.x), mapY(plane.y));
+    ctx.rotate(plane.heading);
+    ctx.fillStyle = "rgba(140,190,255,0.95)";
+    ctx.beginPath();
+    ctx.moveTo(0, -6); ctx.lineTo(4.5, 5); ctx.lineTo(0, 2.5); ctx.lineTo(-4.5, 5);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
   // Plane arrow.
   ctx.save();
   ctx.translate(mapX(flight.x), mapY(flight.y));
@@ -274,6 +287,22 @@ function drawWarnings(ctx, flight, run, time) {
     ctx.fillStyle = "#ffe3d8";
     ctx.fillText(text, VIEW_W / 2, y);
   });
+}
+
+// Tower radio strip: clearances, lamp countdowns and traffic warnings from
+// the beacon keeper, in a slim panel above the toast line.
+function drawTowerStrip(ctx, flight, run, time) {
+  const text = "📻 " + towerCallout(time, flight, run);
+  ctx.font = "700 16px system-ui, sans-serif";
+  const w = Math.min(760, ctx.measureText(text).width + 36);
+  const x = VIEW_W / 2 - w / 2, y = 486;
+  ctx.fillStyle = "rgba(10,18,36,0.72)";
+  ctx.beginPath(); ctx.roundRect(x, y, w, 34, 9); ctx.fill();
+  ctx.strokeStyle = "rgba(140,190,255,0.45)"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.roundRect(x, y, w, 34, 9); ctx.stroke();
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#cfe4ff";
+  ctx.fillText(text, VIEW_W / 2, y + 22, w - 24);
 }
 
 function drawToast(ctx, message) {
